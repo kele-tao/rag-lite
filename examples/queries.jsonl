@@ -1,0 +1,40 @@
+{"gold": ["refund-window"], "id": "q01", "text": "how long do I have to ask for a refund"}
+{"gold": ["refund-method"], "id": "q02", "text": "can I get store credit instead of a card refund"}
+{"gold": ["invoice-late-fee"], "id": "q03", "text": "when is the late fee applied to an unpaid invoice"}
+{"gold": ["payment-methods"], "id": "q04", "text": "do you accept purchase orders"}
+{"gold": ["vat-tax-id"], "id": "q05", "text": "how do I add my VAT id to the invoice"}
+{"gold": ["plan-limits"], "id": "q06", "text": "what happens when I exceed my API credits"}
+{"gold": ["seat-management"], "id": "q07", "text": "how are seats prorated when I add a user"}
+{"gold": ["billing-contact"], "id": "q08", "text": "who receives the invoice email"}
+{"gold": ["account-recovery"], "id": "q09", "text": "I lost my phone and cannot use the authenticator app"}
+{"gold": ["mfa-enforcement"], "id": "q10", "text": "can an owner require MFA for everyone"}
+{"gold": ["password-policy"], "id": "q11", "text": "what is the minimum password length"}
+{"gold": ["sso-saml", "sso-troubleshooting"], "id": "q12", "text": "configure SAML with Okta"}
+{"gold": ["sso-scim"], "id": "q13", "text": "disable a user in the identity provider and revoke their API keys"}
+{"gold": ["sso-troubleshooting"], "id": "q14", "text": "SAML login fails with invalid_audience"}
+{"gold": ["rbac-roles"], "id": "q15", "text": "which role can delete the workspace"}
+{"gold": ["api-keys", "api-auth"], "id": "q16", "text": "rotate an API key without downtime"}
+{"gold": ["api-rate-limits"], "id": "q17", "text": "what are the rate limits per minute"}
+{"gold": ["api-errors"], "id": "q18", "text": "make retries safe with idempotency"}
+{"gold": ["api-pagination"], "id": "q19", "text": "how do cursors avoid duplicate rows"}
+{"gold": ["webhooks-setup"], "id": "q20", "text": "why are webhooks disabled after repeated failures"}
+{"gold": ["webhooks-signature"], "id": "q21", "text": "verify the HMAC signature on a webhook"}
+{"gold": ["data-retention"], "id": "q22", "text": "how long do you keep raw API payloads"}
+{"gold": ["gdpr-deletion"], "id": "q23", "text": "GDPR right to erasure request"}
+{"gold": ["backups-restore"], "id": "q24", "text": "restore the workspace to a point in time"}
+{"gold": ["sla-uptime"], "id": "q25", "text": "what is the uptime SLA and how do service credits work"}
+{"gold": ["support-escalation"], "id": "q26", "text": "escalate a support ticket that missed the response target"}
+{"gold": ["trial-guide"], "id": "q27", "text": "is there a free trial and how many credits"}
+{"gold": ["audit-log"], "id": "q28", "text": "stream the audit log to S3"}
+{"gold": ["region-selection"], "id": "q29", "text": "keep data inside the EU region"}
+{"gold": ["budget-alerts"], "id": "q30", "text": "budget hard stop returns HTTP 402"}
+{"gold": ["change-plan"], "id": "q31", "text": "downgrade the plan when usage is too high"}
+{"gold": ["cancel-account"], "id": "q32", "text": "cancel and reactivate the workspace"}
+{"gold": ["search-syntax"], "id": "q33", "text": "search syntax for an exact phrase"}
+{"gold": ["chunk-overlap", "model-context"], "id": "q34", "text": "what chunk size should I use for RAG"}
+{"gold": ["embedding-choice"], "id": "q35", "text": "compare BM25 and dense retrieval"}
+{"gold": ["hybrid-fusion"], "id": "q36", "text": "how does reciprocal rank fusion score documents"}
+{"gold": ["rag-evaluation"], "id": "q37", "text": "recall at k versus MRR"}
+{"gold": ["security-certifications"], "id": "q38", "text": "which certifications do you have"}
+{"gold": ["data-import"], "id": "q39", "text": "import a large Parquet file"}
+{"gold": ["sso-scim"], "id": "q40", "text": "rotate the SCIM bearer token"}

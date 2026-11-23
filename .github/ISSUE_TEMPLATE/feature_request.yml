@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest a retriever, chunker, metric or output format
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        rag-lite deliberately stays dependency free. Proposals that need numpy,
+        scikit-learn or a model download need a strong argument in this issue.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The measurement problem
+      description: What can you not measure today, and what decision is blocked by it?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: CLI surface, expected output, and how the result would be evaluated.
+    validations:
+      required: true
+  - type: dropdown
+    id: deps
+    attributes:
+      label: Would this need a new dependency?
+      options:
+        - "No - pure standard library"
+        - "Yes, and here is why it earns its place"
+    validations:
+      required: true

@@ -1,0 +1,18 @@
+﻿why: refund window
+BM25 term contributions, k1=1.2 b=0.75  (score = sum of contributions)
+
+1. refund-window  chunk=refund-window::1  score=6.8862
+   [How to request a refund]
+   term    tf  df  idf    contrib  share  share bar         
+   ------  --  --  -----  -------  -----  ------------------
+   refund   4   7  2.789   4.4486  64.6%  ##################
+   window   1   7  2.789   2.4376  35.4%  ##########........
+   Open Billing -> Invoices, select the invoice and press Request refund. The button only appears while the invoice is in the paid state and the refund window is open. Refunds are issued to the original payment method and s
+
+2. refund-window  chunk=refund-window::0  score=6.1024
+   [Refund window]
+   term    tf  df  idf    contrib  share  share bar         
+   ------  --  --  -----  -------  -----  ------------------
+   refund   2   7  2.789   3.5776  58.6%  ##################
+   window   1   7  2.789   2.5248  41.4%  #############.....
+   A self-serve subscription can be refunded in full within 14 days of the charge date, as long as the workspace has not consumed more than 10,000 API credits. After 14 days the charge is non-refundable but can be credited

@@ -1,0 +1,48 @@
+name: Bug report
+description: Something behaves differently from the README
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please run the reproduction on a clean checkout
+        with `pip install -e ".[dev]"` so we rule out local state first.
+  - type: textarea
+    id: command
+    attributes:
+      label: Command you ran
+      description: The exact rag-lite command, including flags.
+      placeholder: python -m rag_lite evaluate examples/queries.jsonl --sweep
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Paste the full output or traceback, and the exit code.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: rag-lite version
+      description: Output of `python -m rag_lite --version`.
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version and OS
+    validations:
+      required: true
+  - type: textarea
+    id: dataset
+    attributes:
+      label: Dataset shape
+      description: How many documents and queries; do not paste private data.
