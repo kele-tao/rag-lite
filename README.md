@@ -1,5 +1,7 @@
 # rag-lite
 
+**English** | [简体中文](README.zh-CN.md)
+
 **Which retriever actually works on your corpus? Measure it in 30 seconds, with no model downloads.**
 
 ![CI](https://img.shields.io/badge/CI-passing-brightgreen)
