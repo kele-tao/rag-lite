@@ -7,7 +7,7 @@
 ![CI](https://img.shields.io/badge/CI-passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
-![tests](https://img.shields.io/badge/tests-161%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-194%20passing-brightgreen)
 ![coverage](https://img.shields.io/badge/coverage-95%25-brightgreen)
 ![deps](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
 
@@ -52,8 +52,13 @@ BM25 分数的逐词项解释。
   值 = 60 种配置，打印出一张排行榜，在示例语料上大约耗时 6 秒。
 - **可解释性。** `why` 会打印每个查询词项对每个上榜分块的 BM25 加性贡
   献，其中包含词频、文档频率、IDF，以及每个词项在总分里的占比。
-- **产物。** Markdown 排行榜、原始 JSON，以及一份自包含的 HTML 报告；报
-  告使用内联 SVG 条形图，可以离线打开，而且完全没有 JavaScript。
+- **产物。** Markdown 排行榜、原始 JSON，以及一份可以离线打开的自包含
+  HTML 报告：内联 CSS、内联 SVG 条形图，外加一段内联脚本，用来切换指标与
+  截断值、对任意列排序、筛选配方；关闭 JavaScript 时，同一个页面仍然由静态
+  HTML 完整渲染出来。
+- **回归门禁。** `--baseline saved.json` 会把一次新的扫描与保存下来的扫描
+  逐配置对比、打印差值，只要有任何配置的跌幅超过 `--max-drop` 就以 `1`
+  退出。
 - **一个库。** `from rag_lite import load_docs, run_sweep`——命令行
   （CLI）只是同一套 API 外面的一层薄壳。
 - **把退出码当契约。** `0` 表示一切正常，`1` 表示质量门禁没过
@@ -103,13 +108,16 @@ $ rag-lite search "how do refunds work" --index .tmp-index --k 3
 query: how do refunds work
 retriever: bm25  |  0.1 ms  |  3 hits
 
- 1. refund-window  score=4.4486
-    [How to request a refund] Open Billing -> Invoices, select the invoice and press Request refund...
- 2. product-roadmap  score=3.6380
-    [Visibility] The public roadmap shows committed, in-progress and shipped items with a quarterly...
- 3. refund-method  score=3.5776
-    [Original payment method] Refunds always return to the payment instrument that paid the invoice...
+ 1. refund-window  score=4.4486  ##################
+    [How to request a refund] Open Billing -> Invoices, select the invoice and press Request refund. The button only appears...
+ 2. product-roadmap  score=3.6380  ###############...
+    [Visibility] The public roadmap shows committed, in-progress and shipped items with a quarterly horizon. It...
+ 3. refund-method  score=3.5776  ##############....
+    [Original payment method] Refunds always return to the payment instrument that paid the invoice. A card payment is...
 ```
+
+每个分数后面的条形是相对最高分画的，所以不用逐位去读小数，也能一眼看出分数
+掉得有多陡。
 
 每个检索器只差一个 flag：
 `--retriever bm25|tfidf|fuzzy|dense-lite|hybrid`，后面还可以可选地接上
@@ -153,26 +161,26 @@ leaderboard  ndcg@10  -  top 12 of 20 recipes
 
 #   chunker    retriever  k   recall  prec   mrr    ndcg   p50ms  rel bar
 --  ---------  ---------  --  ------  -----  -----  -----  -----  ------------
- 1  fixed      bm25       10   0.988  0.105  0.958  0.958   0.04  ############
- 2  recursive  bm25       10   0.988  0.105  0.958  0.958   0.07  ############
- 3  sentence   tfidf      10   0.988  0.105  0.944  0.947   0.09  #######.....
- 4  recursive  tfidf      10   0.988  0.105  0.942  0.946   0.07  ######......
- 5  fixed      tfidf      10   0.988  0.105  0.940  0.945   0.07  ######......
- 6  markdown   bm25       10   0.975  0.103  0.946  0.944   0.07  ######......
- 7  sentence   bm25       10   0.975  0.103  0.946  0.944   0.07  ######......
- 8  markdown   tfidf      10   0.975  0.103  0.933  0.938   0.09  ###.........
- 9  recursive  hybrid     10   1.000  0.107  0.922  0.935   1.50  ##..........
-10  sentence   hybrid     10   1.000  0.107  0.922  0.935   1.38  #...........
-11  recursive  fuzzy      10   0.988  0.105  0.917  0.932   8.71  ............
-12  fixed      hybrid     10   1.000  0.107  0.918  0.932   1.18  ............
-bars are scaled between the best and worst row shown; every number is printed.
+ 1  fixed      bm25       10   0.988  0.105  0.958  0.958   0.05  ############
+ 2  recursive  bm25       10   0.988  0.105  0.958  0.958   0.03  ############
+ 3  sentence   tfidf      10   0.988  0.105  0.944  0.947   0.03  #######.....
+ 4  recursive  tfidf      10   0.988  0.105  0.942  0.946   0.03  ######......
+ 5  fixed      tfidf      10   0.988  0.105  0.940  0.945   0.05  ######......
+ 6  markdown   bm25       10   0.975  0.103  0.946  0.944   0.04  ######......
+ 7  sentence   bm25       10   0.975  0.103  0.946  0.944   0.04  ######......
+ 8  markdown   tfidf      10   0.975  0.103  0.933  0.938   0.05  ###.........
+ 9  recursive  hybrid     10   1.000  0.107  0.922  0.935   0.57  ##..........
+10  sentence   hybrid     10   1.000  0.107  0.922  0.935   0.56  #...........
+11  recursive  fuzzy      10   0.988  0.105  0.917  0.932   4.02  ............
+12  fixed      hybrid     10   1.000  0.107  0.918  0.932   0.65  ............
+bars are scaled between the best and worst row shown; best value per column is marked; every number is printed.
 
 best recipe at each cutoff
 k   best recipe   recall  mrr    ndcg   p50ms
 --  ------------  ------  -----  -----  -----
- 1  fixed + bm25   0.900  0.925  0.925   0.04
- 5  fixed + bm25   0.975  0.958  0.953   0.04
-10  fixed + bm25   0.988  0.958  0.958   0.04
+ 1  fixed + bm25   0.900  0.925  0.925   0.05
+ 5  fixed + bm25   0.975  0.958  0.953   0.05
+10  fixed + bm25   0.988  0.958  0.958   0.05
 
 retriever mean nDCG  across 4 chunkers x 3 cutoffs
   bm25        0.9373  ##################
@@ -182,11 +190,22 @@ retriever mean nDCG  across 4 chunkers x 3 cutoffs
   dense-lite  0.8063  ###############...
 
 spread: 13.1 mean nDCG points between best (bm25) and worst (dense-lite)
+
+chunker x retriever  ndcg@10  -  rows are chunkers, columns are retrievers, best cell marked
+
+chunker    bm25   tfidf  fuzzy  dense-lite  hybrid
+---------  -----  -----  -----  ----------  ------
+fixed      0.958  0.945  0.929       0.855   0.932
+sentence   0.944  0.947  0.929       0.866   0.935
+markdown   0.944  0.938  0.917       0.823   0.931
+recursive  0.958  0.946  0.932       0.852   0.935
 ```
 
-`p50ms` 一列在两次运行之间、不同机器之间会有几百分之一毫秒的浮动——这是输
-出里唯一不可复现的数字。指标各列在任何地方都完全一致，因为它们是对固定语
-料做的普通浮点运算，并且对分块 id 做了确定性的并列处理。
+在带颜色的终端上，每一列的最优值与网格里最好的那一格会以加粗绿色打印，这
+样即便投到投影仪上，胜出的配方也不会被淹没。`p50ms` 一列在两次运行之间、
+不同机器之间会有几百分之一毫秒的浮动——这是输出里唯一不可复现的数字。指标
+各列在任何地方都完全一致，因为它们是对固定语料做的普通浮点运算，并且对分
+块 id 做了确定性的并列处理。
 
 ### 4. 输出成产物
 
@@ -200,15 +219,55 @@ rag-lite evaluate examples/queries.jsonl --sweep --md docs/leaderboard.md \
 时，它以 `1` 退出，于是分块或分词环节的回归会让构建失败，而不是等用户先
 发现。
 
-### 5. 交付一份报告
+### 5. 用基线做回归门禁
+
+保存一次扫描，此后每一次运行都要证明自己没有变差。下面这次运行真的把分块
+大小从 512 改成了 128：
+
+```console
+$ rag-lite evaluate examples/queries.jsonl --sweep --json-out base.json
+$ rag-lite evaluate examples/queries.jsonl --sweep --size 128 --baseline base.json
+...
+regression check  ndcg@10  |  20 matched configurations  |  tolerance -0.0100
+  baseline: base.json
+
+chunker    retriever   baseline  current  delta    verdict
+---------  ----------  --------  -------  -------  ---------
+recursive  dense-lite     0.852    0.782  -0.0705  regressed
+sentence   dense-lite     0.866    0.810  -0.0564  regressed
+fixed      dense-lite     0.855    0.804  -0.0509  regressed
+recursive  tfidf          0.946    0.903  -0.0429  regressed
+recursive  bm25           0.958    0.926  -0.0315  regressed
+markdown   hybrid         0.931    0.904  -0.0267  regressed
+recursive  hybrid         0.935    0.911  -0.0248  regressed
+recursive  fuzzy          0.932    0.908  -0.0247  regressed
+sentence   tfidf          0.947    0.923  -0.0246  regressed
+fixed      hybrid         0.932    0.908  -0.0242  regressed
+sentence   hybrid         0.935    0.913  -0.0219  regressed
+markdown   dense-lite     0.823    0.803  -0.0200  regressed
+  ... 8 more moved rows (--json carries every row)
+  improved 1   regressed 15   unchanged 0
+  note: baseline chunk size 512 != current 128
+gate failed: 15 configuration(s) dropped by more than 0.0100
+```
+
+配置按 `(chunker, retriever, k)` 对齐；基线之后新增或消失的配方会被明确列
+为新增或消失，而不是悄悄从对比里溜走；元信息不一致（文档数、查询数、分块
+大小）会打印成一条提示。`--max-drop` 设定容差（默认 `0.01`），`--json` 把
+整份对比放在 `baseline` 键下，门禁不过时退出码为 `1`。拿一个在别的 `--k`
+下生成的基线来对比属于用法错误，不会被当成静默通过。
+
+### 6. 交付一份报告
 
 ```bash
 rag-lite report examples/queries.jsonl --out docs/report.html
 ```
 
-报告是单个自包含的 HTML 文件：内联 CSS、内联 SVG 条形图，没有
-JavaScript，也没有任何远程资源，因此可以从 U 盘在气隙（air-gapped）机器
-上打开，渲染结果完全一致。下面这张已提交的渲染图
+报告是单个自包含的 HTML 文件：内联 CSS、内联 SVG、一段内联脚本，零网络请
+求，因此可以从 U 盘在气隙（air-gapped）机器上打开。默认视图——指标卡片、
+排行榜、热力矩阵、最佳配方条形图——是服务端渲染出来的，所以关掉
+JavaScript 页面依旧完整；那段脚本则在同一批数字上切换指标与截断值、对任意
+列排序、筛选配方。下面这张已提交的渲染图
 [docs/report.png](docs/report.png)，就是对那个文件截图得到的。
 
 ![rag-lite HTML report](docs/report.png)
@@ -279,6 +338,13 @@ Gram-Schmidt 拟合出的随机化 SVD 投影。它是一次名副其实的降�
 求分块层面的纯粹。代价是——分块级的冗余没有被直接惩罚——这一点连同能够修好
 它的指标，一起写在 [docs/ROADMAP.md](docs/ROADMAP.md) 里。
 
+**4. 报告首先是静态 HTML，其次才是可交互的。** 指标卡片、排行榜、热力矩
+阵和条形图都由 Python 根据实测的行渲染出来，所以即便关掉 JavaScript、或
+者直接进打印对话框，这个文件也是完整且正确的。那段内联脚本只是把同一批数
+字（以 JSON 内嵌在页面里）重新渲染成同样的视图：切换指标或截断值、给某一
+列排序、输入筛选词。没有 CDN、没有字体下载、没有任何网络请求，它照样能从
+U 盘在气隙机器上打开；脚本缺失时退化成一张静态页面，而不是一张白屏。
+
 ## 性能
 
 用 `python benchmarks/run.py` 在
@@ -315,6 +381,7 @@ Python 3.12.10，Windows 11）。完整表格和原始 JSON 见
 | 不需要模型的重排序器 | 3 个 | 无 | 交叉编码器 | 交叉编码器 |
 | 逐词项分数解释 | 有 | 无 | 无 | 无 |
 | 一条命令跨分块器出排行榜 | 有 | 无 | 无 | 部分支持 |
+| 对照已保存基线的回归门禁 | 有 | 无 | 无 | 无 |
 | 训练型稠密检索质量 | 诚实地说：弱 | 不适用 | 最先进水平 | 最先进水平 |
 
 BEIR 和 LlamaIndex 的稠密检索做得远比 `dense-lite` 将能做到的好，因为它
@@ -342,14 +409,14 @@ BEIR 和 LlamaIndex 的稠密检索做得远比 `dense-lite` 将能做到的好�
 字都必须能由仓库里的某条命令复现。
 
 ```bash
-python -m pytest -q                                    # 161 tests
+python -m pytest -q                                    # 194 tests
 python -m coverage run --source=src/rag_lite -m pytest # 95% line coverage
 ruff check .                                           # line length 100
 python benchmarks/run.py
 ```
 
 覆盖率这个数字是测出来的，不是许愿：跑上面的命令，`coverage report` 会在
-1,737 条语句上打印出 95%。
+1,963 条语句上打印出 95%。
 
 安全问题：见 [SECURITY.md](SECURITY.md)。
 

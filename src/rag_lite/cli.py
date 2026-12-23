@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .baseline import BaselineComparison, compare_with_baseline, load_baseline
 from .corpus import chunk_docs, load_docs, load_queries, validate_gold
 from .errors import ConfigError, DatasetError, RagLiteError
 from .evaluate import (
@@ -34,6 +35,7 @@ from .htmlreport import render_report
 from .index import INDEX_FILE, Index, build_index
 from .report import (
     Palette,
+    comparison_report,
     eval_report_text,
     search_results,
     summary_lines,
@@ -83,17 +85,21 @@ def _weights(value: str) -> tuple[float, float]:
     return numbers[0], numbers[1]
 
 
+def _auto_palette() -> Palette:
+    if os.environ.get("FORCE_COLOR") or os.environ.get("CLICOLOR_FORCE"):
+        return Palette(True)
+    if os.environ.get("NO_COLOR"):
+        return Palette(False)
+    return Palette(bool(getattr(sys.stdout, "isatty", lambda: False)()))
+
+
 def _palette(args: argparse.Namespace) -> Palette:
     mode = getattr(args, "color", "auto")
     if mode == "always":
         return Palette(True)
     if mode == "never":
         return Palette(False)
-    if os.environ.get("FORCE_COLOR") or os.environ.get("CLICOLOR_FORCE"):
-        return Palette(True)
-    if os.environ.get("NO_COLOR"):
-        return Palette(False)
-    return Palette(bool(getattr(sys.stdout, "isatty", lambda: False)()))
+    return _auto_palette()
 
 
 def _retriever_options(args: argparse.Namespace) -> dict[str, Any]:
@@ -377,10 +383,23 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     k = args.k[-1] if args.k else 5
     metric = args.metric
     best = result.best(k=k, metric=metric)
+    comparison: BaselineComparison | None = None
+    baseline_path = getattr(args, "baseline", None)
+    if baseline_path:
+        comparison = compare_with_baseline(
+            result,
+            load_baseline(baseline_path),
+            metric=metric,
+            k=k,
+            max_drop=args.max_drop,
+            source=baseline_path,
+        )
     if args.json:
         payload = result.to_dict()
         payload["docs"] = str(docs_path)
         payload["best"] = best.row() if best else None
+        if comparison is not None:
+            payload["baseline"] = comparison.to_dict()
         sys.stdout.write(to_json(payload))
     else:
         print(
@@ -403,7 +422,12 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     + best.chunker + " + " + best.retriever
                     + "  " + metric + "@" + str(k) + "=" + format(getattr(best, metric), ".4f")
                 )
+        if comparison is not None:
+            print()
+            print(comparison_report(comparison, palette))
     _emit_artifacts(args, result, k, metric, palette)
+    if comparison is not None and comparison.failed:
+        return 1
     if best is not None and args.fail_under is not None:
         value = getattr(best, metric)
         if value < args.fail_under:
@@ -495,7 +519,15 @@ def build_parser() -> argparse.ArgumentParser:
         prog="rag-lite",
         description="Measure retrieval quality instead of guessing: BM25, TF-IDF, "
         "hashed-dense and hybrid retrievers, 4 chunkers, 5 metrics, a sweep leaderboard.",
-        epilog="Exit codes: 0 ok, 1 gate failed, 2 usage error.",
+        epilog=(
+            "examples:\n"
+            "  rag-lite build-index examples/docs.jsonl --chunk markdown --out .tmp-index\n"
+            '  rag-lite search "how do refunds work" --index .tmp-index --k 3\n'
+            "  rag-lite evaluate examples/queries.jsonl --sweep\n"
+            "  rag-lite report examples/queries.jsonl --out report.html\n"
+            "\nexit codes: 0 ok, 1 gate failed, 2 usage error\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version="rag-lite " + __version__)
     sub = parser.add_subparsers(dest="command", metavar="<command>")
@@ -571,7 +603,15 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--html", default=None, help="also write a self-contained HTML report")
         add_retriever_options(p)
 
-    p_build = sub.add_parser("build-index", help="chunk a corpus and persist an index")
+    p_build = sub.add_parser(
+        "build-index",
+        help="chunk a corpus and persist an index",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "examples:\n"
+            "  rag-lite build-index examples/docs.jsonl --chunk markdown --out .tmp-index\n"
+        ),
+    )
     p_build.add_argument("corpus", help="documents JSONL: id/title/text per line")
     p_build.add_argument(
         "--chunk", default="fixed", choices=list(CHUNKER_NAMES), help="chunking strategy"
@@ -583,7 +623,17 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(p_build)
     p_build.set_defaults(func=cmd_build_index)
 
-    p_search = sub.add_parser("search", help="rank chunks for a query")
+    p_search = sub.add_parser(
+        "search",
+        help="rank chunks for a query",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "examples:\n"
+            '  rag-lite search "how do refunds work" --index .tmp-index --k 3\n'
+            '  rag-lite search "refund window" --index .tmp-index --retriever hybrid\n'
+            '  rag-lite search "refund window" --index .tmp-index --rerank proximity\n'
+        ),
+    )
     p_search.add_argument("query", nargs="+", help="query terms")
     p_search.add_argument("--index", default=DEFAULT_INDEX_DIR, help="index directory")
     p_search.add_argument("--k", type=int, default=5, help="number of hits (default 5)")
@@ -610,7 +660,12 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(p_search)
     p_search.set_defaults(func=cmd_search)
 
-    p_why = sub.add_parser("why", help="show per-term BM25 contributions")
+    p_why = sub.add_parser(
+        "why",
+        help="show per-term BM25 contributions",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='examples:\n  rag-lite why "refund window" --index .tmp-index --k 2\n',
+    )
     p_why.add_argument("query", nargs="+", help="query terms")
     p_why.add_argument("--index", default=DEFAULT_INDEX_DIR, help="index directory")
     p_why.add_argument("--k", type=int, default=3, help="chunks to explain (default 3)")
@@ -621,15 +676,42 @@ def build_parser() -> argparse.ArgumentParser:
     p_why.set_defaults(func=cmd_why)
 
     p_eval = sub.add_parser(
-        "evaluate", help="score retrievers against a gold query set (--sweep for the grid)"
+        "evaluate",
+        help="score retrievers against a gold query set (--sweep for the grid)",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "examples:\n"
+            "  rag-lite evaluate examples/queries.jsonl --sweep\n"
+            "  rag-lite evaluate examples/queries.jsonl --sweep --chunk fixed --retriever bm25\n"
+            "  rag-lite evaluate examples/queries.jsonl --sweep --json-out base.json\n"
+            "  rag-lite evaluate examples/queries.jsonl --sweep --baseline base.json --max-drop 0.01\n"
+        ),
     )
     p_eval.add_argument("queries", help="queries JSONL: id/text/gold per line")
     add_eval_options(p_eval)
+    p_eval.add_argument(
+        "--baseline",
+        default=None,
+        help="compare against a sweep saved with --json-out; exit 1 on a regression",
+    )
+    p_eval.add_argument(
+        "--max-drop",
+        type=float,
+        default=0.01,
+        help="largest per-configuration drop tolerated against --baseline (default 0.01)",
+    )
     add_common(p_eval)
     p_eval.set_defaults(func=cmd_evaluate)
 
     p_report = sub.add_parser(
-        "report", help="run a sweep and write a self-contained HTML report"
+        "report",
+        help="run a sweep and write a self-contained HTML report",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "examples:\n"
+            "  rag-lite report examples/queries.jsonl --out report.html\n"
+            "  rag-lite report examples/queries.jsonl --metric recall --out report.html\n"
+        ),
     )
     p_report.add_argument("queries", help="queries JSONL: id/text/gold per line")
     add_eval_options(p_report)
@@ -641,7 +723,12 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(p_report)
     p_report.set_defaults(func=cmd_report)
 
-    p_chunk = sub.add_parser("chunk", help="inspect how a corpus is chunked")
+    p_chunk = sub.add_parser(
+        "chunk",
+        help="inspect how a corpus is chunked",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="examples:\n  rag-lite chunk examples/docs.jsonl --chunk markdown --top 5\n",
+    )
     p_chunk.add_argument("corpus", help="documents JSONL")
     p_chunk.add_argument(
         "--chunk", default="markdown", choices=list(CHUNKER_NAMES), help="chunking strategy"
@@ -656,29 +743,45 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def describe() -> str:
-    """Text printed by bare rag-lite."""
+def describe(palette: Palette | None = None) -> str:
+    """Text printed by bare rag-lite: what it does, in one screen."""
+    palette = palette or Palette(False)
     lines = [
-        "rag-lite " + __version__ + " - retrieval evaluation you can actually trust",
+        palette.head("rag-lite " + __version__)
+        + palette.dim("  - retrieval evaluation you can actually trust"),
         "",
-        "commands:",
-        "  build-index <docs.jsonl>   chunk a corpus and persist an index",
-        "  search <query>             rank chunks with any retriever",
-        "  why <query>                per-term BM25 score contributions",
-        "  evaluate <queries.jsonl>   recall/precision/MRR/nDCG; --sweep for the grid",
-        "  report <queries.jsonl>     self-contained HTML leaderboard",
-        "  chunk <docs.jsonl>         inspect chunk boundaries",
+        palette.head("usage") + palette.dim("  rag-lite <command> [options]"),
         "",
-        "retrievers:",
+        palette.head("commands"),
     ]
-    for name in RETRIEVER_NAMES:
-        lines.append("  " + name.ljust(11) + RETRIEVER_HELP[name])
-    lines.append("rerankers:")
-    for name in RERANKER_NAMES:
-        lines.append("  " + name.ljust(11) + RERANKER_HELP[name])
-    lines.append("chunkers:  " + ", ".join(CHUNKER_NAMES))
+    for name, summary in (
+        ("build-index <docs.jsonl>", "chunk a corpus and persist an index"),
+        ("search <query>", "rank chunks with any retriever"),
+        ("why <query>", "per-term BM25 score contributions"),
+        ("evaluate <queries.jsonl>", "recall/precision/MRR/nDCG; --sweep for the grid"),
+        ("report <queries.jsonl>", "self-contained HTML leaderboard (interactive)"),
+        ("chunk <docs.jsonl>", "inspect chunk boundaries"),
+    ):
+        lines.append("  " + palette.accent(name.ljust(25)) + summary)
     lines.append("")
-    lines.append("Run: rag-lite <command> --help")
+    lines.append(palette.head("retrievers"))
+    for name in RETRIEVER_NAMES:
+        lines.append("  " + name.ljust(11) + palette.dim(RETRIEVER_HELP[name]))
+    lines.append(palette.head("rerankers"))
+    for name in RERANKER_NAMES:
+        lines.append("  " + name.ljust(11) + palette.dim(RERANKER_HELP[name]))
+    lines.append(palette.head("chunkers") + "  " + ", ".join(CHUNKER_NAMES))
+    lines += [
+        "",
+        palette.head("quick start"),
+        "  rag-lite build-index examples/docs.jsonl --chunk markdown --out .tmp-index",
+        '  rag-lite search "how do refunds work" --index .tmp-index --k 3',
+        '  rag-lite why "refund window" --index .tmp-index --k 2',
+        "  rag-lite evaluate examples/queries.jsonl --sweep",
+        "  rag-lite report examples/queries.jsonl --out report.html",
+        "",
+        palette.dim("Run: rag-lite <command> --help   |   docs: https://github.com/kele-tao/rag-lite"),
+    ]
     return "\n".join(lines)
 
 
@@ -686,11 +789,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser()
     if not argv:
-        print(describe())
+        print(describe(_auto_palette()))
         return 0
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):
-        print(describe())
+        print(describe(_auto_palette()))
         return 0
     try:
         return int(args.func(args))

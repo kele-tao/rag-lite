@@ -51,6 +51,26 @@ def test_no_arguments_prints_describe(capsys) -> None:
     assert code == 0
     assert "build-index" in out
     assert "bm25" in out
+    assert "quick start" in out
+    assert "rag-lite report" in out
+
+
+def test_help_prints_runnable_examples(capsys) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        main(["evaluate", "--help"])
+    assert excinfo.value.code == 0
+    out = capsys.readouterr().out
+    assert "examples:" in out
+    assert "--baseline" in out
+    assert "--max-drop" in out
+
+
+def test_describe_colours_headings_on_a_tty(capsys, monkeypatch) -> None:
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    code, out, _ = run(capsys)
+    assert code == 0
+    assert "\x1b[" in out
+    assert "quick start" in out
 
 
 def test_build_index_writes_a_file(tmp_path, corpus, capsys) -> None:
@@ -202,6 +222,19 @@ def test_evaluate_sweep_prints_a_leaderboard(tmp_path, corpus, capsys) -> None:
     assert code == 0
     assert "leaderboard" in out
     assert "best recipe" in out
+    assert "chunker x retriever" in out
+
+
+def test_search_prints_a_relative_score_bar(tmp_path, corpus, capsys) -> None:
+    docs, _ = corpus
+    build_default(tmp_path, docs)
+    code, out, _ = run(
+        capsys, "search", "refund window", "--index", str(tmp_path / "idx"), "--color", "never"
+    )
+    assert code == 0
+    score_lines = [line for line in out.splitlines() if "score=" in line]
+    assert score_lines
+    assert all("#" in line for line in score_lines)
 
 
 def test_evaluate_json_exposes_every_configuration(tmp_path, corpus, capsys) -> None:

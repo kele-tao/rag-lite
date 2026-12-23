@@ -4,6 +4,31 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-23
+
+### Added
+
+- `evaluate --baseline <sweep.json>`: a regression gate. Configurations are
+  matched by `(chunker, retriever, k)`, deltas are printed worst drop first,
+  added/removed recipes and metadata mismatches are listed, and the command
+  exits `1` when any configuration dropped by more than `--max-drop`
+  (default `0.01`). `--json` carries the comparison under a `baseline` key.
+- The HTML report is now interactive: metric and cutoff tabs, sortable
+  columns, chunker and retriever filters, a recipe search box and a
+  `chunker x retriever` heatmap, driven by one inline script over the same
+  numbers embedded as JSON. The server-rendered view stays as the
+  no-JavaScript fallback, and there are still no remote assets.
+- `evaluate --sweep` prints the `chunker x retriever` matrix with the best
+  cell marked; best value per column is highlighted in the leaderboard; each
+  `search` hit prints a score bar relative to the top hit.
+- Runnable examples in every `--help`, and a reorganised bare `rag-lite`
+  overview with a quick start.
+
+### Changed
+
+- Test suite grew from 161 to 194 tests (the baseline gate and the report
+  payload have their own tests); line coverage stays at 95%.
+
 ## [1.0.0] - 2026-11-23
 
 ### Added

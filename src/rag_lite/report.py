@@ -10,6 +10,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
+from .baseline import BaselineComparison
 from .evaluate import SweepResult
 from .explain import ChunkExplanation
 from .metrics import EvalSummary
@@ -57,6 +58,10 @@ class Palette:
 
     def accent(self, text: str) -> str:
         return self.paint(text, BLUE)
+
+    def best(self, text: str) -> str:
+        """Strongest value in a column or grid: bold green."""
+        return self.paint(text, BOLD, GREEN)
 
 
 def visible_len(text: str) -> int:
@@ -126,7 +131,9 @@ def preview_text(text: str, preview: int = 96) -> str:
     return cleaned
 
 
-def format_hit(index_hit: Hit, rank: int, palette: Palette, preview: int = 96) -> str:
+def format_hit(
+    index_hit: Hit, rank: int, palette: Palette, preview: int = 96, scale: float = 0.0
+) -> str:
     text = preview_text(index_hit.text, preview)
     location = index_hit.heading or index_hit.title
     head = (
@@ -134,6 +141,8 @@ def format_hit(index_hit: Hit, rank: int, palette: Palette, preview: int = 96) -
         + palette.accent(index_hit.doc_id)
         + palette.dim("  score=" + format(index_hit.score, ".4f"))
     )
+    if scale > 0:
+        head += "  " + palette.dim(bar(index_hit.score, scale, 18))
     return head + "\n    " + palette.dim("[" + location + "] ") + text
 
 
@@ -156,8 +165,9 @@ def search_results(
     if not hits:
         lines.append(palette.warn("no matching chunks - try fewer or different terms"))
         return "\n".join(lines)
+    scale = max(hit.score for hit in hits)
     for position, hit in enumerate(hits, 1):
-        lines.append(format_hit(hit, position, palette))
+        lines.append(format_hit(hit, position, palette, scale=scale))
     return "\n".join(lines)
 
 
@@ -221,6 +231,23 @@ def why_report(
 
 
 
+def column_bests(summaries: Sequence[Any]) -> dict[str, Any]:
+    """Best value per numeric column among the rows shown (fastest latency wins)."""
+    marks: dict[str, Any] = {}
+    for key in ("recall", "precision", "mrr", "ndcg"):
+        values = [getattr(row, key) for row in summaries]
+        marks[key] = max(values) if values else None
+    latencies = [row.p50_ms for row in summaries]
+    marks["p50_ms"] = min(latencies) if latencies else None
+    return marks
+
+
+def _best_cell(value: Any, text: str, best_value: Any, palette: Palette) -> str:
+    if best_value is not None and abs(float(value) - float(best_value)) < 1e-12:
+        return palette.best(text)
+    return text
+
+
 def leaderboard(
     result: SweepResult,
     palette: Palette,
@@ -235,6 +262,7 @@ def leaderboard(
     values = [getattr(row, metric) for row in shown] or [0.0]
     high, low = max(values), min(values)
     span = (high - low) or 1.0
+    marks = column_bests(shown)
     rows = []
     for position, summary in enumerate(shown, 1):
         rows.append(
@@ -243,11 +271,13 @@ def leaderboard(
                 summary.chunker,
                 summary.retriever,
                 str(summary.k),
-                format(summary.recall, ".3f"),
-                format(summary.precision, ".3f"),
-                format(summary.mrr, ".3f"),
-                format(summary.ndcg, ".3f"),
-                format(summary.p50_ms, ".2f"),
+                _best_cell(summary.recall, format(summary.recall, ".3f"), marks["recall"], palette),
+                _best_cell(
+                    summary.precision, format(summary.precision, ".3f"), marks["precision"], palette
+                ),
+                _best_cell(summary.mrr, format(summary.mrr, ".3f"), marks["mrr"], palette),
+                _best_cell(summary.ndcg, format(summary.ndcg, ".3f"), marks["ndcg"], palette),
+                _best_cell(summary.p50_ms, format(summary.p50_ms, ".2f"), marks["p50_ms"], palette),
                 bar(getattr(summary, metric) - low, span, 12),
             ]
         )
@@ -276,7 +306,8 @@ def leaderboard(
         palette=palette,
     )
     note = palette.dim(
-        "bars are scaled between the best and worst row shown; every number is printed."
+        "bars are scaled between the best and worst row shown; best value per column is marked; "
+        "every number is printed."
     )
     return header + "\n\n" + body + "\n" + note
 
@@ -336,6 +367,127 @@ def cutoff_table(result: SweepResult, palette: Palette) -> str:
     return "\n".join(lines)
 
 
+def comparison_report(
+    comparison: BaselineComparison,
+    palette: Palette,
+    label: str = "regression check",
+    max_rows: int = 12,
+) -> str:
+    """Delta table against a saved sweep: worst drop first, gate verdict last."""
+    lines = [
+        palette.head(label)
+        + palette.dim(
+            "  " + comparison.metric + "@" + str(comparison.k)
+            + "  |  " + str(len(comparison.rows)) + " matched configurations  |  tolerance -"
+            + format(comparison.max_drop, ".4f")
+        ),
+        palette.dim("  baseline: " + comparison.source),
+    ]
+    moved = comparison.moved()
+    if moved:
+        rows = []
+        for item in moved[:max_rows]:
+            text = ("+" if item.delta >= 0 else "-") + format(abs(item.delta), ".4f")
+            if item.delta < -comparison.max_drop - 1e-9:
+                text, verdict = palette.bad(text), palette.bad("regressed")
+            elif item.delta > 1e-9:
+                text, verdict = palette.ok(text), palette.ok("improved")
+            else:
+                verdict = palette.dim("within tolerance")
+            rows.append(
+                [
+                    item.chunker,
+                    item.retriever,
+                    format(item.baseline, ".3f"),
+                    format(item.current, ".3f"),
+                    text,
+                    verdict,
+                ]
+            )
+        lines.append("")
+        lines.append(
+            table(
+                ["chunker", "retriever", "baseline", "current", "delta", "verdict"],
+                rows,
+                aligns=["left", "left", "right", "right", "right", "left"],
+                palette=palette,
+            )
+        )
+        if len(moved) > len(rows):
+            lines.append(
+                palette.dim(
+                    "  ... " + str(len(moved) - len(rows))
+                    + " more moved rows (--json carries every row)"
+                )
+            )
+    else:
+        lines.append("")
+        lines.append(palette.dim("  no configuration moved"))
+    lines.append(
+        "  " + palette.ok("improved " + str(len(comparison.improved())))
+        + "   " + palette.bad("regressed " + str(len(comparison.regressions())))
+        + "   " + palette.dim("unchanged " + str(len(comparison.unchanged())))
+    )
+    if comparison.removed:
+        lines.append(
+            "  " + palette.warn("dropped since baseline: " + ", ".join(comparison.removed))
+        )
+    if comparison.added:
+        lines.append("  " + palette.accent("new since baseline: " + ", ".join(comparison.added)))
+    for warning in comparison.warnings:
+        lines.append("  " + palette.warn("note: " + warning))
+    if comparison.failed:
+        lines.append(
+            palette.bad(
+                "gate failed: " + str(len(comparison.regressions()))
+                + " configuration(s) dropped by more than " + format(comparison.max_drop, ".4f")
+            )
+        )
+    else:
+        lines.append(
+            palette.ok("gate passed: ") + "no configuration dropped by more than "
+            + format(comparison.max_drop, ".4f")
+        )
+    return "\n".join(lines)
+
+
+def heat_matrix(
+    result: SweepResult,
+    palette: Palette,
+    k: int = 5,
+    metric: str = "ndcg",
+) -> str:
+    """The whole chunker x retriever grid for one cutoff, best cell highlighted."""
+    cells: dict[tuple[str, str], float] = {}
+    for row in result.rows:
+        if row.k == k:
+            cells[(row.chunker, row.retriever)] = float(getattr(row, metric))
+    if not cells:
+        return ""
+    best = max(cells.values())
+    rows = []
+    for chunker in result.chunkers:
+        line = [chunker]
+        for retriever in result.retrievers:
+            value = cells.get((chunker, retriever))
+            if value is None:
+                line.append(palette.dim("-"))
+                continue
+            text = format(value, ".3f")
+            line.append(palette.best(text) if abs(value - best) < 1e-12 else text)
+        rows.append(line)
+    body = table(
+        ["chunker", *result.retrievers],
+        rows,
+        aligns=["left", *["right"] * len(result.retrievers)],
+        palette=palette,
+    )
+    header = palette.head("chunker x retriever  ") + palette.dim(
+        metric + "@" + str(k) + "  -  rows are chunkers, columns are retrievers, best cell marked"
+    )
+    return header + "\n\n" + body
+
+
 def eval_report_text(
     result: SweepResult,
     palette: Palette,
@@ -347,6 +499,8 @@ def eval_report_text(
         leaderboard(result, palette, k=k, metric=metric, top=top)
         + "\n\n"
         + cutoff_table(result, palette)
+        + "\n\n"
+        + heat_matrix(result, palette, k=k, metric=metric)
     )
 
 

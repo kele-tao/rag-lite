@@ -1,4 +1,4 @@
-﻿why: refund window
+why: refund window
 BM25 term contributions, k1=1.2 b=0.75  (score = sum of contributions)
 
 1. refund-window  chunk=refund-window::1  score=6.8862

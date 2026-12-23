@@ -11,6 +11,7 @@ Library use::
 """
 from __future__ import annotations
 
+from .baseline import BaselineComparison, compare_with_baseline, load_baseline
 from .corpus import Doc, Query, chunk_docs, load_docs, load_queries, validate_gold
 from .errors import ConfigError, DatasetError, RagLiteError
 from .evaluate import EvalReport, SweepResult, evaluate_config, make_index, run_sweep
@@ -20,11 +21,12 @@ from .rerank import MMRReranker, PRFReranker, ProximityReranker
 from .retrievers import build_retriever
 from .tokenize import DEFAULT_ANALYZER, Analyzer
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "DEFAULT_ANALYZER",
     "Analyzer",
+    "BaselineComparison",
     "ConfigError",
     "DatasetError",
     "Doc",
@@ -42,8 +44,10 @@ __all__ = [
     "build_index",
     "build_retriever",
     "chunk_docs",
+    "compare_with_baseline",
     "dedupe_docs",
     "evaluate_config",
+    "load_baseline",
     "load_docs",
     "load_queries",
     "make_index",

@@ -19,3 +19,4 @@ jobs:
       - run: python -m rag_lite --help
       - run: python -m rag_lite build-index examples/docs.jsonl --chunk markdown --out .ci-index
       - run: python -m rag_lite search "how do refunds work" --index .ci-index
+      - run: python -m rag_lite evaluate examples/queries.jsonl --sweep --baseline docs/sweep.json

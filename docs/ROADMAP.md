@@ -2,9 +2,9 @@
 
 This file exists because the README makes claims and every claim needs a place
 where its cost is written down. Nothing here is a promise; these are the known
-edges of v1.0.
+edges of the current release.
 
-## Deliberately not in v1.0
+## Deliberately not shipped
 
 **Trained dense embeddings.** `dense-lite` is the hashing trick plus a
 randomised SVD projection. It is a real dimensionality reduction and it is

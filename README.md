@@ -7,7 +7,7 @@
 ![CI](https://img.shields.io/badge/CI-passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
-![tests](https://img.shields.io/badge/tests-161%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-194%20passing-brightgreen)
 ![coverage](https://img.shields.io/badge/coverage-95%25-brightgreen)
 ![deps](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen)
 
@@ -57,7 +57,12 @@ number that moves is the latency column, which is labelled as such.
   term to every ranked chunk, with the term frequency, document frequency, IDF
   and each term's share of the score.
 - **Artifacts.** Markdown leaderboards, raw JSON, and a self-contained HTML
-  report with inline SVG bars that works offline and has no JavaScript at all.
+  report that works offline: inline CSS, inline SVG bars and one inline script
+  that switches metric and cutoff, sorts any column and filters recipes. With
+  JavaScript off, the same page still renders completely from the static HTML.
+- **A regression gate.** `--baseline saved.json` diffs a fresh sweep against a
+  saved one configuration by configuration, prints the deltas and exits `1`
+  when any configuration dropped by more than `--max-drop`.
 - **A library.** `from rag_lite import load_docs, run_sweep` - the CLI is a thin
   shell around the same API.
 - **Exit codes as a contract.** `0` ok, `1` quality gate failed
@@ -107,13 +112,16 @@ $ rag-lite search "how do refunds work" --index .tmp-index --k 3
 query: how do refunds work
 retriever: bm25  |  0.1 ms  |  3 hits
 
- 1. refund-window  score=4.4486
-    [How to request a refund] Open Billing -> Invoices, select the invoice and press Request refund...
- 2. product-roadmap  score=3.6380
-    [Visibility] The public roadmap shows committed, in-progress and shipped items with a quarterly...
- 3. refund-method  score=3.5776
-    [Original payment method] Refunds always return to the payment instrument that paid the invoice...
+ 1. refund-window  score=4.4486  ##################
+    [How to request a refund] Open Billing -> Invoices, select the invoice and press Request refund. The button only appears...
+ 2. product-roadmap  score=3.6380  ###############...
+    [Visibility] The public roadmap shows committed, in-progress and shipped items with a quarterly horizon. It...
+ 3. refund-method  score=3.5776  ##############....
+    [Original payment method] Refunds always return to the payment instrument that paid the invoice. A card payment is...
 ```
+
+The bar next to each score is relative to the top hit, so a steep drop off is
+visible without reading the decimals.
 
 Every retriever is one flag away: `--retriever bm25|tfidf|fuzzy|dense-lite|hybrid`,
 optionally followed by `--rerank mmr|prf|proximity`.
@@ -155,26 +163,26 @@ leaderboard  ndcg@10  -  top 12 of 20 recipes
 
 #   chunker    retriever  k   recall  prec   mrr    ndcg   p50ms  rel bar
 --  ---------  ---------  --  ------  -----  -----  -----  -----  ------------
- 1  fixed      bm25       10   0.988  0.105  0.958  0.958   0.04  ############
- 2  recursive  bm25       10   0.988  0.105  0.958  0.958   0.07  ############
- 3  sentence   tfidf      10   0.988  0.105  0.944  0.947   0.09  #######.....
- 4  recursive  tfidf      10   0.988  0.105  0.942  0.946   0.07  ######......
- 5  fixed      tfidf      10   0.988  0.105  0.940  0.945   0.07  ######......
- 6  markdown   bm25       10   0.975  0.103  0.946  0.944   0.07  ######......
- 7  sentence   bm25       10   0.975  0.103  0.946  0.944   0.07  ######......
- 8  markdown   tfidf      10   0.975  0.103  0.933  0.938   0.09  ###.........
- 9  recursive  hybrid     10   1.000  0.107  0.922  0.935   1.50  ##..........
-10  sentence   hybrid     10   1.000  0.107  0.922  0.935   1.38  #...........
-11  recursive  fuzzy      10   0.988  0.105  0.917  0.932   8.71  ............
-12  fixed      hybrid     10   1.000  0.107  0.918  0.932   1.18  ............
-bars are scaled between the best and worst row shown; every number is printed.
+ 1  fixed      bm25       10   0.988  0.105  0.958  0.958   0.05  ############
+ 2  recursive  bm25       10   0.988  0.105  0.958  0.958   0.03  ############
+ 3  sentence   tfidf      10   0.988  0.105  0.944  0.947   0.03  #######.....
+ 4  recursive  tfidf      10   0.988  0.105  0.942  0.946   0.03  ######......
+ 5  fixed      tfidf      10   0.988  0.105  0.940  0.945   0.05  ######......
+ 6  markdown   bm25       10   0.975  0.103  0.946  0.944   0.04  ######......
+ 7  sentence   bm25       10   0.975  0.103  0.946  0.944   0.04  ######......
+ 8  markdown   tfidf      10   0.975  0.103  0.933  0.938   0.05  ###.........
+ 9  recursive  hybrid     10   1.000  0.107  0.922  0.935   0.57  ##..........
+10  sentence   hybrid     10   1.000  0.107  0.922  0.935   0.56  #...........
+11  recursive  fuzzy      10   0.988  0.105  0.917  0.932   4.02  ............
+12  fixed      hybrid     10   1.000  0.107  0.918  0.932   0.65  ............
+bars are scaled between the best and worst row shown; best value per column is marked; every number is printed.
 
 best recipe at each cutoff
 k   best recipe   recall  mrr    ndcg   p50ms
 --  ------------  ------  -----  -----  -----
- 1  fixed + bm25   0.900  0.925  0.925   0.04
- 5  fixed + bm25   0.975  0.958  0.953   0.04
-10  fixed + bm25   0.988  0.958  0.958   0.04
+ 1  fixed + bm25   0.900  0.925  0.925   0.05
+ 5  fixed + bm25   0.975  0.958  0.953   0.05
+10  fixed + bm25   0.988  0.958  0.958   0.05
 
 retriever mean nDCG  across 4 chunkers x 3 cutoffs
   bm25        0.9373  ##################
@@ -184,7 +192,19 @@ retriever mean nDCG  across 4 chunkers x 3 cutoffs
   dense-lite  0.8063  ###############...
 
 spread: 13.1 mean nDCG points between best (bm25) and worst (dense-lite)
+
+chunker x retriever  ndcg@10  -  rows are chunkers, columns are retrievers, best cell marked
+
+chunker    bm25   tfidf  fuzzy  dense-lite  hybrid
+---------  -----  -----  -----  ----------  ------
+fixed      0.958  0.945  0.929       0.855   0.932
+sentence   0.944  0.947  0.929       0.866   0.935
+markdown   0.944  0.938  0.917       0.823   0.931
+recursive  0.958  0.946  0.932       0.852   0.935
 ```
+
+On a colour terminal the strongest value in every column and the best cell of
+the grid are printed in bold green, so the winning recipe survives a projector.
 
 The `p50ms` column moves by a few hundredths of a millisecond between runs and
 between machines - that is the only number in the output that is not
@@ -204,15 +224,58 @@ rag-lite evaluate examples/queries.jsonl --sweep --md docs/leaderboard.md \
 cutoff scores below the threshold, so a regression in chunking or tokenisation
 fails the build instead of being discovered by users.
 
-### 5. Ship a report
+### 5. Gate a change against a baseline
+
+Save one sweep, then let every later run prove it did not get worse. The run
+below really does change the chunk size from 512 to 128:
+
+```console
+$ rag-lite evaluate examples/queries.jsonl --sweep --json-out base.json
+$ rag-lite evaluate examples/queries.jsonl --sweep --size 128 --baseline base.json
+...
+regression check  ndcg@10  |  20 matched configurations  |  tolerance -0.0100
+  baseline: base.json
+
+chunker    retriever   baseline  current  delta    verdict
+---------  ----------  --------  -------  -------  ---------
+recursive  dense-lite     0.852    0.782  -0.0705  regressed
+sentence   dense-lite     0.866    0.810  -0.0564  regressed
+fixed      dense-lite     0.855    0.804  -0.0509  regressed
+recursive  tfidf          0.946    0.903  -0.0429  regressed
+recursive  bm25           0.958    0.926  -0.0315  regressed
+markdown   hybrid         0.931    0.904  -0.0267  regressed
+recursive  hybrid         0.935    0.911  -0.0248  regressed
+recursive  fuzzy          0.932    0.908  -0.0247  regressed
+sentence   tfidf          0.947    0.923  -0.0246  regressed
+fixed      hybrid         0.932    0.908  -0.0242  regressed
+sentence   hybrid         0.935    0.913  -0.0219  regressed
+markdown   dense-lite     0.823    0.803  -0.0200  regressed
+  ... 8 more moved rows (--json carries every row)
+  improved 1   regressed 15   unchanged 0
+  note: baseline chunk size 512 != current 128
+gate failed: 15 configuration(s) dropped by more than 0.0100
+```
+
+Configurations are matched on `(chunker, retriever, k)`; recipes that were added
+or dropped since the baseline are listed as added or dropped instead of
+silently disappearing, and a metadata mismatch (documents, queries, chunk size)
+is printed as a note. `--max-drop` sets the tolerance (default `0.01`), `--json`
+carries the whole comparison under a `baseline` key, and the exit code is `1`
+when the gate fails. A baseline created at a different `--k` is a usage error,
+not a silent pass.
+
+### 6. Ship a report
 
 ```bash
 rag-lite report examples/queries.jsonl --out docs/report.html
 ```
 
-The report is one self-contained HTML file: inline CSS, inline SVG bars, no
-JavaScript and no remote assets, so it opens from a USB stick on an air-gapped
-machine and renders identically. The committed render below is
+The report is one self-contained HTML file: inline CSS, inline SVG, one inline
+script, zero network requests, so it opens from a USB stick on an air-gapped
+machine. The default view - cards, leaderboard, heatmap, top-recipe bars - is
+rendered server-side, so the page is complete with JavaScript disabled; the
+script then switches metric and cutoff, sorts any column and filters recipes
+over the same numbers. The committed render below is
 [docs/report.png](docs/report.png), produced by screenshotting that exact file.
 
 ![rag-lite HTML report](docs/report.png)
@@ -282,6 +345,15 @@ to answer ("which recipe should I ship?") rather than for per-chunk purity. The
 cost - chunk-level redundancy is not directly penalised - is written down in
 [docs/ROADMAP.md](docs/ROADMAP.md) with the metric that would fix it.
 
+**4. The report is static HTML first, interactive second.** Cards, leaderboard,
+heatmap and bars are rendered by Python from the measured rows, so the file is
+complete and correct with JavaScript disabled or in a print dialog. One inline
+script then re-renders those same views from the same numbers, embedded as
+JSON, when you switch metric or cutoff, sort a column or type a filter. No CDN,
+no fonts, no network calls: it still opens from a USB stick on an air-gapped
+machine, and a missing script degrades to a static page rather than a blank
+one.
+
 ## Performance
 
 Measured with `python benchmarks/run.py` on the machine recorded in
@@ -317,6 +389,7 @@ number of documents scanned. BM25 holds 315 queries/second single-threaded on
 | Rerankers without a model | 3 | none | cross-encoders | cross-encoders |
 | Per-term score explanation | yes | no | no | no |
 | One-command leaderboard across chunkers | yes | no | no | partially |
+| Regression gate against a saved baseline | yes | no | no | no |
 | Trained dense quality | honest: weak | n/a | state of the art | state of the art |
 
 BEIR and LlamaIndex do dense retrieval far better than `dense-lite` ever will,
@@ -345,14 +418,14 @@ only, deterministic output, no network in tests, and every number in a document
 must be reproducible by a command in the repository.
 
 ```bash
-python -m pytest -q                                    # 161 tests
+python -m pytest -q                                    # 194 tests
 python -m coverage run --source=src/rag_lite -m pytest # 95% line coverage
 ruff check .                                           # line length 100
 python benchmarks/run.py
 ```
 
 The coverage number is measured, not aspirational: run the command above and
-`coverage report` prints 95% over 1,737 statements.
+`coverage report` prints 95% over 1,963 statements.
 
 Security reports: see [SECURITY.md](SECURITY.md).
 
